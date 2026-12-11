@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social Posts Tracker</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-platform="facebook">
+
+<aside class="side">
+ <div class="brand">
+  <svg viewBox="0 0 60 54"><rect x="0" y="30" width="16" height="24" rx="4" fill="#2b87ff"/><rect x="20" y="16" width="16" height="38" rx="4" fill="#2b87ff"/><rect x="40" y="0" width="16" height="54" rx="4" fill="#2b87ff"/></svg>
+  <span>Track<br>Analytics</span>
+ </div>
+ <nav class="nav">
+  <a class="on" id="n-dash"><i data-icon="home"></i><span>Dashboard</span></a>
+  <a id="n-posts"><i data-icon="list"></i><span>Posts Tracker</span></a>
+  <a id="n-reports"><i data-icon="chart"></i><span>Reports</span></a>
+  <a id="n-set"><i data-icon="gear"></i><span>Settings</span></a>
+ </nav>
+ <div class="tag">Track Smarter<br>Grow Better &#9889;</div>
+</aside>
+
+<main>
+ <div class="top">
+  <div>
+   <h1 id="title">Facebook Posts Tracker</h1>
+   <p class="sub" id="subtitle"></p>
+  </div>
+  <div class="right">
+   <label class="pill"><i data-icon="calendar"></i><span>Newer than</span><input id="newer" type="date"></label>
+   <div class="avatar"><i data-icon="user"></i></div>
+  </div>
+ </div>
+
+ <div class="tabs" id="tabs">
+  <button class="tab on" type="button" data-p="facebook">Facebook</button>
+  <button class="tab" type="button" data-p="tiktok">TikTok</button>
+ </div>
+
+ <form id="form" class="panel search">
+  <label class="field"><i data-icon="link"></i>
+   <input id="url" type="url" required></label>
+  <div class="count">Posts:
+   <select id="limit"><option>5</option><option>10</option><option>20</option><option>50</option><option>100</option></select>
+  </div>
+  <button class="go" id="btn"><i data-icon="play"></i>Start Tracking</button>
+ </form>
+
+ <div class="status" id="status" hidden></div>
+ <section class="stats" id="stats"></section>
+
+ <section class="panel" id="listbox">
+  <div class="list-head">
+   <h2><i data-icon="list"></i>Posts List</h2>
+   <div class="pop" id="pop-export">
+    <button class="btn" id="exp" disabled><i data-icon="download"></i>Export Excel</button>
+   </div>
+   <div class="pop" id="pop-more">
+    <button class="btn sq" id="more" title="More formats" disabled><i data-icon="dots"></i></button>
+    <div class="menu" id="more-menu" hidden></div>
+   </div>
+   <div class="pop" id="pop-filter">
+    <button class="btn sq" id="flt" title="Filter"><i data-icon="filter"></i></button>
+    <div class="menu" id="flt-menu" hidden>
+     <label>Search</label><input id="q" placeholder="Text or account name">
+     <label>Type</label><select id="ftype"><option value="">All types</option><option>Photo</option><option>Video</option><option>Text</option></select>
+     <label>Sort by</label>
+     <select id="fsort"><option value="no">Newest first</option><option value="likes">Most likes</option>
+      <option value="comments">Most comments</option><option value="shares">Most shares</option><option value="views">Most views</option></select>
+    </div>
+   </div>
+  </div>
+  <div class="tw">
+   <table>
+    <thead><tr>
+     <th>#</th><th class="l">Account</th><th>Type</th><th class="l">Post Content</th><th>Media</th>
+     <th>Likes</th><th>Comments</th><th>Shares</th><th>Views</th><th class="l">Time</th><th>Action</th>
+    </tr></thead>
+    <tbody id="body"></tbody>
+   </table>
+  </div>
+  <div class="foot"><div id="info"></div><div class="pager" id="pager"></div></div>
+ </section>
+</main>
+
+<div class="overlay" id="modal" hidden><div class="modal" id="mbox"></div></div>
+
+<script src="/static/util.js"></script>
+<script src="/static/modal.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
