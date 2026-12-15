@@ -2,14 +2,15 @@
 import re
 from urllib.parse import urlparse
 
+from config import TIKTOK_DOWNLOAD_VIDEOS
 from .base import make_row, unique
 
 NAME = "tiktok"
 ACTOR = "clockworks~tiktok-scraper"
 
-# True  = Apify saves each video itself, so the dashboard can play it (slower, uses more Apify storage).
-# False = use TikTok's own link, which expires quickly and often refuses to play.
-DOWNLOAD_VIDEOS = True
+# Downloading video files uses additional Apify storage and bandwidth. Keep it
+# off by default; set TIKTOK_DOWNLOAD_VIDEOS=true in .env to store them.
+DOWNLOAD_VIDEOS = TIKTOK_DOWNLOAD_VIDEOS
 
 
 def validate(url):

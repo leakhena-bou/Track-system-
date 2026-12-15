@@ -39,6 +39,9 @@ Fill the optional values in `.env` (see `.env.example`):
   review is needed for them. `META_AD_ACCOUNT_IDS` optionally limits the scan.
 - `TIKTOK_ACCESS_TOKEN`, `TIKTOK_ADVERTISER_IDS`, `TIKTOK_OWNED_HANDLES` — the
   Business API token, the advertiser ids to scan, and the `@handles` you own.
+- `TIKTOK_DOWNLOAD_VIDEOS=true` stores TikTok video files in Apify. It is off by
+  default to reduce transfer and storage usage; TikTok's direct media links may
+  expire sooner.
 
 `ADS_MODE` controls the policy: `auto` (default) uses the free check first and
 falls back to the paid Ad Library; `library` always uses the paid check;

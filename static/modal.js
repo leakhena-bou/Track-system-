@@ -219,7 +219,8 @@ function attachSound(video, url) {
 
   audio.addEventListener("error", () => {
     console.error("Separate audio track failed to load:", audio.error);
-    showNote("The sound track couldn't be loaded. Use “Open on Facebook” to hear it.");
+    const label = (PLATFORMS[modalState.row.platform] || PLATFORMS.facebook).label;
+    showNote("The sound track couldn't be loaded. Use “Open on " + label + "” to hear it.");
   });
   audio.addEventListener("loadeddata", () => {
     console.log("Separate audio track loaded, duration:", audio.duration);
@@ -253,7 +254,7 @@ function drawStage() {
   if (f.type === "video") {
     node = el("video", {controls: true, playsInline: true, preload: "auto", poster: f.thumb ? mediaSrc(f.thumb) : ""});
     node.muted = false;
-    node.onerror = () => showNote("Video link expired. Re-run tracking or click Open on Facebook.");
+    node.onerror = () => showNote("Video link expired. Re-run tracking or click Open on " + p.label + ".");
     // Some Facebook videos are served video-only: their sound lives in a separate
     // DASH track. Detect that once playback has started, then sync that track.
     let tries = 0;
@@ -296,7 +297,7 @@ function drawStage() {
     node = wrap;
   } else {
     node = el("img", {src: mediaSrc(f.url), referrerPolicy: "no-referrer"});
-    node.onerror = () => showNote("Image link expired. Re-run tracking or click Open on Facebook.");
+    node.onerror = () => showNote("Image link expired. Re-run tracking or click Open on " + p.label + ".");
   }
   stage.replaceChildren(node);
 

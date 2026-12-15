@@ -35,6 +35,8 @@ META_AD_ACCOUNTS = _csv("META_AD_ACCOUNT_IDS")   # optional: skip /me/adaccounts
 TIKTOK_TOKEN = os.environ.get("TIKTOK_ACCESS_TOKEN", "").strip()
 TIKTOK_ADVERTISERS = _csv("TIKTOK_ADVERTISER_IDS")
 TIKTOK_HANDLES = _csv("TIKTOK_OWNED_HANDLES")    # e.g. @mybrand (the accounts you own)
+TIKTOK_DOWNLOAD_VIDEOS = (os.environ.get("TIKTOK_DOWNLOAD_VIDEOS", "false").strip().lower()
+                          in {"1", "true", "yes", "on"})
 
 # auto   = free owned-account API first, Meta Ad Library fallback (default)
 # library = always use the paid Meta Ad Library

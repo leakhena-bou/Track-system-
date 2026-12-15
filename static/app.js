@@ -131,17 +131,38 @@ function setDownloads(base, adsQuery) {
   const items = [["html", "Full report with media (HTML)"], ["csv", "CSV"], ["json", "JSON"], ["zip", "Photos & videos (ZIP)"]];
   $("more-menu").replaceChildren(...items.map(([f, label]) => el("a", {href: base + "/download." + f + q, textContent: label})));
 }
-$("exp").onclick = () => { if (cur().base) location.href = cur().base + "/download.xlsx" + (cur().ads ? "?" + cur().ads : ""); };
+function downloadExcel() {
+  if (!cur().base) return false;
+  location.href = cur().base + "/download.xlsx" + (cur().ads ? "?" + cur().ads : "");
+  return true;
+}
+$("exp").onclick = downloadExcel;
 for (const [btn, menu] of [["more", "more-menu"], ["flt", "flt-menu"]])
   $(btn).onclick = () => { const open = $(menu).hidden; closeMenus(); $(menu).hidden = !open; };
 function closeMenus() { $("more-menu").hidden = $("flt-menu").hidden = true; }
 document.addEventListener("click", e => { if (!e.target.closest(".pop")) closeMenus(); });
 ["q", "ftype", "fad", "fsort"].forEach(id => $(id).addEventListener("input", () => { cur().page = 1; render(); }));
 
-$("n-dash").onclick = () => window.scrollTo({top: 0, behavior: "smooth"});
-$("n-posts").onclick = () => $("listbox").scrollIntoView({behavior: "smooth"});
-$("n-reports").onclick = () => { $("listbox").scrollIntoView({behavior: "smooth"}); if (cur().base) $("more-menu").hidden = false; else toast("Run a tracking first, then export your report."); };
+function setNavActive(id) {
+  document.querySelectorAll(".nav a").forEach(item => {
+    const active = item.id === id;
+    item.classList.toggle("on", active);
+    if (active) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+}
+$("n-dash").onclick = () => { setNavActive("n-dash"); window.scrollTo({top: 0, behavior: "smooth"}); };
+$("n-posts").onclick = () => { setNavActive("n-posts"); $("listbox").scrollIntoView({behavior: "smooth", block: "start"}); };
+$("n-reports").onclick = () => {
+  if (!downloadExcel()) {
+    toast("Start tracking first, then click Reports to download the Excel report.");
+    $("form").scrollIntoView({behavior: "smooth", block: "center"});
+  }
+};
 $("n-set").onclick = () => toast("Settings are not available yet.");
+document.querySelectorAll(".nav a[role='button']").forEach(item => item.addEventListener("keydown", event => {
+  if (event.key === "Enter" || event.key === " ") { event.preventDefault(); item.click(); }
+}));
 
 /* ---------- run flow ---------- */
 async function api(path, opt) {
