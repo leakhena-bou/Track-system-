@@ -45,6 +45,8 @@
   <div class="count">Posts:
    <select id="limit"><option>5</option><option>10</option><option>20</option><option>50</option><option>100</option></select>
   </div>
+  <label class="chk" id="adbox" title="Check whether posts are currently running as ads. Free for accounts you own (Meta / TikTok API); Facebook falls back to the paid Meta Ad Library when the free check can't answer. Only active ads are detected.">
+   <input type="checkbox" id="checkads" checked><span>Ads</span></label>
   <button class="go" id="btn"><i data-icon="play"></i>Start Tracking</button>
  </form>
 
@@ -69,13 +71,16 @@
      <label>Sort by</label>
      <select id="fsort"><option value="no">Newest first</option><option value="likes">Most likes</option>
       <option value="comments">Most comments</option><option value="shares">Most shares</option><option value="views">Most views</option></select>
+     <label>Ads</label>
+     <select id="fad"><option value="">All posts</option><option value="Yes">Has active ad</option>
+      <option value="No">No active ad</option><option value="—">Not checked</option></select>
     </div>
    </div>
   </div>
   <div class="tw">
    <table>
     <thead><tr>
-     <th>#</th><th class="l">Account</th><th>Type</th><th class="l">Post Content</th><th>Media</th>
+     <th>#</th><th class="l">Account</th><th>Type</th><th>Ads</th><th class="l">Post Content</th><th>Media</th>
      <th>Likes</th><th>Comments</th><th>Shares</th><th>Views</th><th class="l">Time</th><th>Action</th>
     </tr></thead>
     <tbody id="body"></tbody>

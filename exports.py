@@ -115,12 +115,52 @@ def _media_html(files):
     for f in files:
         if f["type"] == "video":
             src = _embed(f["url"], "video/mp4")
-            tag = f'<video controls src="{src}"></video>'
+            tag = f'<video controls src="{src}"'
+            if f.get("audio"):
+                sound = _embed(f["audio"], "audio/mp4")
+                if sound:
+                    tag += f' data-audio="{sound}"'
+            tag += "></video>"
         else:
             src = _embed(f["url"], "image/jpeg")
             tag = f'<img src="{src}">'
         parts.append(tag if src else "(download failed)")
     return "".join(parts)
+
+
+# Some Facebook videos are video-only; their sound is embedded separately.
+# Attach it only after the browser confirms the video itself has no audio.
+REPORT_AUDIO_JS = """<script>
+document.querySelectorAll('video[data-audio]').forEach(v => {
+  const a = new Audio(v.dataset.audio);
+  let tries = 0, attached = false;
+  const sync = () => { if (a.readyState >= 1 && Math.abs(a.currentTime - v.currentTime) > 0.12) a.currentTime = v.currentTime; };
+  const attach = () => {
+    if (attached) return;
+    const noAudio = v.mozHasAudio === false ||
+      (typeof v.webkitAudioDecodedByteCount === 'number' && v.webkitAudioDecodedByteCount === 0);
+    if (!noAudio || v.paused || v.currentTime < 0.5) { if (tries++ < 8) setTimeout(attach, 800); return; }
+    attached = true;
+    sync();
+    a.volume = v.volume; a.muted = v.muted;
+    a.play().catch(() => {});
+  };
+  v.addEventListener('play', () => setTimeout(attach, 2000));
+  v.addEventListener('pause', () => a.pause());
+  v.addEventListener('ended', () => a.pause());
+  v.addEventListener('seeking', sync);
+  v.addEventListener('seeked', sync);
+  v.addEventListener('volumechange', () => { a.volume = v.volume; a.muted = v.muted; });
+  a.addEventListener('loadedmetadata', sync, {once: true});
+  a.addEventListener('playing', sync);
+  setInterval(() => {
+    if (!v.paused && !a.paused) sync();
+    if (attached && (v.mozHasAudio === true || (v.webkitAudioDecodedByteCount || 0) > 0)) {
+      a.pause(); attached = false;  // the video itself turned out to have sound
+    }
+  }, 1000);
+});
+</script>"""
 
 
 def to_html(rows):
@@ -140,7 +180,8 @@ def to_html(rows):
             cells.append(f"<td{cls}><div>{cell}</div></td>")
         body.append("<tr>" + "".join(cells) + "</tr>")
     page = (f'<!doctype html><meta charset="utf-8"><title>Posts</title>{REPORT_STYLE}'
-            f'<div class="wrap"><table><tr>{head}</tr>{"".join(body)}</table></div>')
+            f'<div class="wrap"><table><tr>{head}</tr>{"".join(body)}</table></div>'
+            f'{REPORT_AUDIO_JS}')
     return _attach(page, "posts.html", "text/html")
 
 

@@ -1,4 +1,5 @@
 """Facebook page posts via the Apify facebook-posts-scraper actor."""
+import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
 
 from .base import make_row, unique
@@ -48,6 +49,43 @@ def _walk(node):
                 yield from _walk(value)
 
 
+_DASH = "{urn:mpeg:dash:schema:mpd:2011}"
+
+
+def dash_audio(video):
+    """Best audio URL from a Facebook DASH manifest, or None.
+
+    Facebook delivers some videos as DASH with video and audio in separate
+    AdaptationSets. The progressive MP4 we use for <video> can then be silent;
+    this URL is the missing track.
+    """
+    xml = video.get("dash_manifest_xml_string")
+    if not xml:
+        return None
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return None
+
+    best = None
+    for aset in root.iter(_DASH + "AdaptationSet"):
+        kind = aset.get("contentType") or aset.get("mimeType") or ""
+        if not kind.lower().startswith("audio"):
+            continue
+        for rep in aset.findall(_DASH + "Representation"):
+            base = rep.find(_DASH + "BaseURL")
+            url = (base.text or "").strip() if base is not None else ""
+            if not url.startswith("http"):
+                continue
+            try:
+                bandwidth = int(rep.get("bandwidth") or 0)
+            except ValueError:
+                bandwidth = 0
+            if best is None or bandwidth > best[0]:
+                best = (bandwidth, url)
+    return best[1] if best else None
+
+
 def media_files(post):
     files = []
     for key in _MEDIA_KEYS:
@@ -58,7 +96,13 @@ def media_files(post):
             photo_url = (_uri(m.get("photo_image")) or _uri(m.get("image")) or _uri(m.get("viewer_image")))
             thumb = _uri(m.get("thumbnail")) or photo_url
             if video_url:
-                files.append({"type": "video", "url": video_url, "thumb": thumb})
+                f = {"type": "video", "url": video_url, "thumb": thumb}
+                # Reels often keep the sound in a separate DASH track; the browser
+                # can't hear it unless we hand it over explicitly.
+                audio = dash_audio(video)
+                if audio:
+                    f["audio"] = audio
+                files.append(f)
             elif photo_url or thumb:
                 files.append({"type": "photo", "url": photo_url or thumb, "thumb": thumb})
     return unique(files)
@@ -71,6 +115,6 @@ def parse(post, no):
         media=media_files(post),
         likes=post.get("likes"), comments=post.get("comments"), shares=post.get("shares"),
         # photo/text posts use viewsCount, videos sometimes only videoPostViewCount
-        views=post.get("viewsCount") or post.get("videoPostViewCount"),
+        views=post.get("viewsCount") or post.get("videoPostViewCount") or post.get("views") or post.get("view_count"),
         url=post.get("url"),
     )
