@@ -59,6 +59,20 @@ def raw_json(platform, run_id):
     return jsonify(items[:max(1, min(request.args.get("n", 3, type=int), 20))])
 
 
+@bp.get("/runs/<platform>/<run_id>/audio-scan")
+def audio_scan(platform, run_id):
+    """Debug: does Apify give us a separate audio stream for post ?no=N?"""
+    p = platforms.get(platform)
+    items = [x for x in apify.dataset_items(run_id) if isinstance(x, dict) and not x.get("error")]
+    no = request.args.get("no", 1, type=int)
+    if not (1 <= no <= len(items)) or not hasattr(p, "audio_hints"):
+        raise ValueError("Post number out of range, or this platform has no audio scan")
+    row = p.parse(items[no - 1], no)
+    return jsonify(post=no, videos=[{"video": f["url"][:120], "audio_found": f.get("audio", "")[:120] or None}
+                                    for f in row["media"] if f["type"] == "video"],
+                   audio_related_fields=p.audio_hints(items[no - 1]))
+
+
 @bp.get("/runs/<platform>/<run_id>/download.<fmt>")
 def download(platform, run_id, fmt):
     export = exports.EXPORTERS.get(fmt)
@@ -69,4 +83,7 @@ def download(platform, run_id, fmt):
 
 @bp.get("/media")
 def media_proxy():
+    """?u=<file>  or  ?u=<video-only>&a=<audio-only> (merged with ffmpeg)."""
+    if request.args.get("a"):
+        return media.merged(request.args.get("u", ""), request.args["a"])
     return media.proxy(request.args.get("u", ""))

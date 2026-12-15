@@ -1,10 +1,12 @@
 """Safe access to remote photos/videos: allow-list, headers, and a streaming proxy."""
+from concurrent.futures import ThreadPoolExecutor
+import glob, hashlib, os, shutil, subprocess, tempfile
 from urllib.parse import urlparse
 
 import requests
-from flask import Response, abort, request
+from flask import Response, abort, request, send_file
 
-from config import MEDIA_HOSTS
+from config import MEDIA_HOSTS, ROOT
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
@@ -23,7 +25,12 @@ def allowed(url):
 
 def headers_for(url):
     headers = {"User-Agent": UA, "Accept-Encoding": "identity"}
-    if "tiktok" in _host(url):
+    host = _host(url)
+    if host.endswith("fbcdn.net"):
+        # The local proxy fetches Facebook CDN media server-side, so it must
+        # identify the Facebook page as the media referrer.
+        headers["Referer"] = "https://www.facebook.com/"
+    elif "tiktok" in host:
         headers["Referer"] = "https://www.tiktok.com/"  # TikTok CDN rejects hotlinking
     return headers
 
@@ -62,3 +69,66 @@ def proxy(url):
     out.setdefault("Accept-Ranges", "bytes")
     out["Cache-Control"] = "private, max-age=3600"
     return Response(chunks(), status=up.status_code, headers=out)
+
+
+CACHE = ROOT / ".cache"
+
+
+def find_ffmpeg():
+    """FFMPEG_PATH in .env, else PATH, else the places winget installs it on Windows."""
+    custom = os.environ.get("FFMPEG_PATH", "").strip().strip("\"'")
+    if custom and os.path.isfile(custom):
+        return custom
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    local = os.environ.get("LOCALAPPDATA", "")
+    if local:
+        base = os.path.join(local, "Microsoft", "WinGet")
+        for pattern in (os.path.join(base, "Links", "ffmpeg.exe"),
+                        os.path.join(base, "Packages", "*FFmpeg*", "**", "bin", "ffmpeg.exe")):
+            hits = glob.glob(pattern, recursive=True)
+            if hits:
+                return hits[0]
+    return None
+
+
+def merged(video_url, audio_url):
+    """Fetch Facebook's video and separate audio together, then mux them with ffmpeg.
+
+    The result is cached on disk, so only the first play is slow. send_file
+    handles Range requests, so seeking works.
+    """
+    if not (allowed(video_url) and allowed(audio_url)):
+        abort(400)
+    ffmpeg = find_ffmpeg()
+    if not ffmpeg:
+        abort(501, "ffmpeg was not found, so video and sound cannot be merged")
+    CACHE.mkdir(exist_ok=True)
+    out = CACHE / (hashlib.sha1((video_url + "|" + audio_url).encode()).hexdigest() + ".mp4")
+    if not out.exists():
+        with tempfile.TemporaryDirectory() as tmp:
+            v, a, o = (os.path.join(tmp, n) for n in ("v.mp4", "a.mp4", "o.mp4"))
+            try:
+                # Facebook exposes some posts as two DASH URLs. Start both
+                # downloads together so their signed CDN links are used in the
+                # same playback request and the wait time is not cumulative.
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    video_job = pool.submit(fetch, video_url)
+                    audio_job = pool.submit(fetch, audio_url)
+                    video_data = video_job.result()
+                    audio_data = audio_job.result()
+                for path, data in ((v, video_data), (a, audio_data)):
+                    with open(path, "wb") as f:
+                        f.write(data)
+            except requests.RequestException:
+                abort(502, "Facebook rejected or expired the video/audio media link")
+            done = subprocess.run(
+                [ffmpeg, "-y", "-loglevel", "error", "-i", v, "-i", a,
+                 "-map", "0:v:0", "-map", "1:a:0",
+                 "-c", "copy", "-movflags", "+faststart", o],
+                capture_output=True)
+            if done.returncode != 0:
+                abort(502)
+            os.replace(o, out)
+    return send_file(out, mimetype="video/mp4", conditional=True)

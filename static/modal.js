@@ -72,14 +72,14 @@ function drawStage() {
   if (f.type === "video") {
     node = el("video", {controls: true, playsInline: true, preload: "metadata", poster: f.thumb ? mediaSrc(f.thumb) : ""});
     node.muted = false;
-    node.onerror = () => showNote("This video can't be played here (the link may have expired). Use “Open on " + p.label + "” to watch it.");
+    node.onerror = () => showNote("The dashboard couldn't load this video. Its media link may be expired or blocked. Run tracking again, or use Open on " + p.label + " to watch it.");
     node.onplaying = () => setTimeout(() => {
       // Chrome/Edge/Safari expose decoded audio bytes; Firefox exposes mozHasAudio
       const silent = node.mozHasAudio === false || node.webkitAudioDecodedByteCount === 0;
       if (silent && !node.paused && !node.muted && node.currentTime > 0.5)
         showNote("This file has no sound track — " + p.label + " keeps the audio separate for some videos. Use “Open on " + p.label + "” to hear it.");
     }, 1500);
-    node.src = mediaSrc(f.url);
+    node.src = mediaSrc(f.url, f.audio);  // f.audio = separate sound stream, merged by the server
   } else {
     node = el("img", {src: mediaSrc(f.url), referrerPolicy: "no-referrer"});
     node.onerror = () => showNote("This photo failed to load (the link may have expired). Run the tracking again to refresh it.");
