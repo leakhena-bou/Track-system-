@@ -5,7 +5,7 @@ from flask import Blueprint, jsonify, request, send_file
 import adlibrary
 import apify_client as apify
 import config
-import exports, history, media, owned, platforms
+import exports, media, owned, platforms
 import yt_dlp
 
 bp = Blueprint("api", __name__, url_prefix="/api")
@@ -42,8 +42,6 @@ def get_rows(platform, run_id, ads_run_id=None, ads_provider=None, page=None):
         if ok:
             adlibrary.annotate_post_ids(rows, ids)
 
-    # Sticky ad memory: once a post is detected as an ad, it stays 'Yes' forever.
-    history.apply_history(rows)
     return rows
 
 
