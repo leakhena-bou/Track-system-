@@ -1,7 +1,7 @@
 /* Dashboard: platform tabs, stat cards, posts table, toolbar, and the run flow. */
 const PAGE_SIZE = 5;
 let platform = "facebook";
-const STATE = {facebook: {rows: [], base: "", page: 1}, tiktok: {rows: [], base: "", page: 1}};
+const STATE = {facebook: {rows: [], base: "", ads: "", page: 1}, tiktok: {rows: [], base: "", ads: "", page: 1}};
 const cur = () => STATE[platform];
 
 /* ---------- platform tabs ---------- */
@@ -16,7 +16,7 @@ function setPlatform(name) {
   $("url").value = "";
   document.title = p.title;
   status("");
-  setDownloads(cur().base);
+  setDownloads(cur().base, cur().ads);
   renderStats(); render();
 }
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => setPlatform(t.dataset.p));
@@ -61,8 +61,9 @@ function renderStats() {
 
 /* ---------- table ---------- */
 function filtered() {
-  const q = $("q").value.toLowerCase(), type = $("ftype").value, sort = $("fsort").value;
+  const q = $("q").value.toLowerCase(), type = $("ftype").value, ad = $("fad").value, sort = $("fsort").value;
   const rows = cur().rows.filter(r => (!type || r.type === type) &&
+    (!ad || r.has_ad === ad) &&
     (!q || ((r.text || "") + " " + (r.author || "")).toLowerCase().includes(q)));
   return rows.sort((a, b) => sort === "no" ? a.no - b.no : (b[sort] || 0) - (a[sort] || 0));
 }
@@ -90,10 +91,14 @@ function row(r) {
   const view = r.url ? el("a", {className: "view", href: r.url, target: "_blank", rel: "noopener"}, "View ", icon("ext"))
                      : el("span", {className: "muted", textContent: "—"});
   const td = (child, cls) => el("td", {className: cls || ""}, child);
+  const ad = r.has_ad === "Yes" ? el("span", {className: "badge Yes", textContent: "Yes"})
+           : r.has_ad === "No" ? el("span", {className: "badge No", textContent: "No"})
+           : el("span", {className: "muted", textContent: "—"});
   return el("tr", {},
     td(String(r.no)),
     td(el("div", {className: "pg"}, el("span", {className: "av"}, icon("bars")), r.author || ""), "l"),
     td(el("span", {className: "badge " + r.type, textContent: r.type})),
+    td(ad),
     td(content, "l"), td(thumb(r)),
     td(fmt(r.likes)), td(fmt(r.comments)), td(fmt(r.shares)), td(fmt(r.views)),
     td(time, "l"), td(view));
@@ -103,7 +108,7 @@ function render() {
   S.page = Math.min(Math.max(S.page, 1), pages);
   const start = (S.page - 1) * PAGE_SIZE, shown = rows.slice(start, start + PAGE_SIZE);
   if (shown.length) $("body").replaceChildren(...shown.map(row));
-  else $("body").replaceChildren(el("tr", {}, el("td", {colSpan: 11, className: "empty",
+  else $("body").replaceChildren(el("tr", {}, el("td", {colSpan: 12, className: "empty",
     textContent: S.rows.length ? "No posts match your filter." : PLATFORMS[platform].empty})));
   $("info").textContent = total ? "Showing " + (start + 1) + " – " + (start + shown.length) + " of " + total + " posts" : "Showing 0 of 0 posts";
 
@@ -118,18 +123,20 @@ function render() {
 }
 
 /* ---------- toolbar ---------- */
-function setDownloads(base) {
+function setDownloads(base, adsQuery) {
   cur().base = base;
+  cur().ads = adsQuery || "";  // full query string, e.g. "ads=ID" or "ads_provider=meta&page=..."
   $("exp").disabled = $("more").disabled = !base;
+  const q = cur().ads ? "?" + cur().ads : "";
   const items = [["html", "Full report with media (HTML)"], ["csv", "CSV"], ["json", "JSON"], ["zip", "Photos & videos (ZIP)"]];
-  $("more-menu").replaceChildren(...items.map(([f, label]) => el("a", {href: base + "/download." + f, textContent: label})));
+  $("more-menu").replaceChildren(...items.map(([f, label]) => el("a", {href: base + "/download." + f + q, textContent: label})));
 }
-$("exp").onclick = () => { if (cur().base) location.href = cur().base + "/download.xlsx"; };
+$("exp").onclick = () => { if (cur().base) location.href = cur().base + "/download.xlsx" + (cur().ads ? "?" + cur().ads : ""); };
 for (const [btn, menu] of [["more", "more-menu"], ["flt", "flt-menu"]])
   $(btn).onclick = () => { const open = $(menu).hidden; closeMenus(); $(menu).hidden = !open; };
 function closeMenus() { $("more-menu").hidden = $("flt-menu").hidden = true; }
 document.addEventListener("click", e => { if (!e.target.closest(".pop")) closeMenus(); });
-["q", "ftype", "fsort"].forEach(id => $(id).addEventListener("input", () => { cur().page = 1; render(); }));
+["q", "ftype", "fad", "fsort"].forEach(id => $(id).addEventListener("input", () => { cur().page = 1; render(); }));
 
 $("n-dash").onclick = () => window.scrollTo({top: 0, behavior: "smooth"});
 $("n-posts").onclick = () => $("listbox").scrollIntoView({behavior: "smooth"});
@@ -148,26 +155,44 @@ function status(text, mode) {
 }
 function setBusy(on) {
   $("btn").disabled = on;
+  $("checkads").disabled = on;
   document.querySelectorAll(".tab").forEach(t => t.disabled = on);  // stay on this platform until the run ends
 }
+const RUNNING = ["READY", "RUNNING", "TIMING-OUT", "ABORTING"];
 $("form").onsubmit = async e => {
   e.preventDefault();
-  const p = platform, S = STATE[p];
+  const p = platform, S = STATE[p], checkAds = $("checkads").checked;
   setBusy(true); S.rows = []; S.page = 1; setDownloads(""); renderStats(); render();
   status("Starting...", "busy");
   try {
     let run = await api("/api/runs", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({platform: p, url: $("url").value, limit: $("limit").value, newer: $("newer").value})});
+      body: JSON.stringify({platform: p, url: $("url").value, limit: $("limit").value,
+        newer: $("newer").value, check_ads: checkAds})});
+    let ads = run.ads || null;
     const base = "/api/runs/" + p + "/" + run.id;
-    while (["READY", "RUNNING", "TIMING-OUT", "ABORTING"].includes(run.status)) {
-      status("Status: " + run.status + "...", "busy");
+    // An owned-account check finishes immediately; only an Apify ads run has an id to poll.
+    while (RUNNING.includes(run.status) || (ads && ads.id && RUNNING.includes(ads.status))) {
+      status("Status: " + run.status + (ads ? " · Ads: " + (ads.id ? ads.status : "own account") : "") + "...", "busy");
       await new Promise(r => setTimeout(r, 3000));
       run = await api(base);
+      if (ads && ads.id) {
+        const st = await api("/api/runs/facebook/" + ads.id);
+        ads.status = st.status;  // keep ads.id, only refresh the status
+      }
     }
-    S.rows = await api(base + "/rows");
-    status("Status: " + run.status + " (" + S.rows.length + " posts)");
+    // Only a finished ads check can say Yes/No; otherwise has_ad stays "—".
+    const adsQuery = ads && ads.provider
+      ? "ads_provider=" + ads.provider + "&page=" + encodeURIComponent(ads.page)
+      : ads && ads.status === "SUCCEEDED" ? "ads=" + ads.id : "";
+    S.rows = await api(base + "/rows" + (adsQuery ? "?" + adsQuery : ""));
+    let note = "";
+    if (ads && ads.provider) note = " · ads via your " + (ads.provider === "meta" ? "Meta" : "TikTok") + " account";
+    else if (ads) note = ads.status === "SUCCEEDED"
+      ? " · " + S.rows.filter(r => r.has_ad === "Yes").length + " with active ads"
+      : " · ads check failed";
+    status("Status: " + run.status + " (" + S.rows.length + " posts" + note + ")");
     renderStats(); render();
-    if (S.rows.length) setDownloads(base);
+    if (S.rows.length) setDownloads(base, adsQuery);
   } catch (err) { status("Error: " + err.message, "err"); }
   finally { setBusy(false); }
 };

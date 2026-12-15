@@ -68,6 +68,6 @@ def parse(post, no):
         time=post.get("createTimeISO"), text=post.get("text"),
         media=media_files(post),
         likes=post.get("diggCount"), comments=post.get("commentCount"),
-        shares=post.get("shareCount"), views=post.get("playCount"),
+        shares=post.get("shareCount"), views=post.get("playCount") or post.get("play_count") or post.get("views") or post.get("viewCount"),
         url=post.get("webVideoUrl"),
     )
