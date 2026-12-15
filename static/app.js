@@ -149,7 +149,7 @@ async function api(path, opt) {
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }
-function status(text, mode) {
+function status(text, mode) { 
   const s = $("status"); s.hidden = !text; s.className = "status" + (mode === "err" ? " err" : "");
   s.replaceChildren(...(mode === "busy" ? [el("span", {className: "spin"})] : []), text || "");
 }

@@ -1,5 +1,6 @@
 """Facebook page posts via the Apify facebook-posts-scraper actor."""
 import xml.etree.ElementTree as ET
+import html, re
 from urllib.parse import urlparse
 
 from .base import make_row, unique
@@ -84,6 +85,63 @@ def dash_audio(video):
             if best is None or bandwidth > best[0]:
                 best = (bandwidth, url)
     return best[1] if best else None
+# ---------- separate audio (Facebook often ships sound as its own DASH stream) ----------
+_SET = re.compile(r"<AdaptationSet\b[^>]*>.*?</AdaptationSet>", re.S)
+_BASE = re.compile(r"<BaseURL[^>]*>\s*(.*?)\s*</BaseURL>", re.S)
+
+
+def _is_audio(d):
+    mime = str(d.get("mime_type") or d.get("mimeType") or d.get("mimetype") or d.get("contentType") or "")
+    return mime.startswith("audio")
+
+
+def find_audio(node):
+    """Return the URL of a separate audio stream inside this node, or None."""
+    if isinstance(node, str):
+        if "<AdaptationSet" in node:  # a DASH manifest embedded as text
+            for block in _SET.findall(node):
+                if re.search(r'(mimeType|contentType)="audio', block):
+                    m = _BASE.search(block)
+                    if m:
+                        return html.unescape(m.group(1))
+        return None
+    if isinstance(node, list):
+        for item in node:
+            found = find_audio(item)
+            if found:
+                return found
+    elif isinstance(node, dict):
+        if _is_audio(node):
+            for key in ("base_url", "BaseURL", "baseUrl", "url", "uri"):
+                if isinstance(node.get(key), str) and node[key].startswith("http"):
+                    return node[key]
+        for value in node.values():
+            found = find_audio(value)
+            if found:
+                return found
+    return None
+
+
+def audio_hints(post, limit=40):
+    """Diagnostic: everything in the raw post that looks audio/DASH related."""
+    out = []
+
+    def walk(node, path):
+        if len(out) >= limit:
+            return
+        if isinstance(node, dict):
+            for k, v in node.items():
+                walk(v, f"{path}.{k}" if path else k)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, f"{path}[{i}]")
+        elif isinstance(node, str):
+            low = path.lower()
+            if "audio" in low or "dash" in low or "<AdaptationSet" in node or node.startswith("audio/"):
+                out.append({"path": path, "value": node[:200] + ("…" if len(node) > 200 else "")})
+
+    walk(post, "")
+    return out
 
 
 def media_files(post):
@@ -105,6 +163,12 @@ def media_files(post):
                 files.append(f)
             elif photo_url or thumb:
                 files.append({"type": "photo", "url": photo_url or thumb, "thumb": thumb})
+    # a post-level audio stream belongs to its only video
+    videos = [f for f in files if f["type"] == "video"]
+    if len(videos) == 1 and "audio" not in videos[0]:
+        audio = find_audio(post)
+        if audio:
+            videos[0]["audio"] = audio
     return unique(files)
 
 

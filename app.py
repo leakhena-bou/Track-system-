@@ -5,6 +5,7 @@
 """
 from flask import Flask
 
+import media
 from config import TOKEN
 from routes import bp
 
@@ -24,4 +25,5 @@ def create_app():
 if __name__ == "__main__":
     if not TOKEN:
         raise SystemExit("Set APIFY_TOKEN (in a .env file or as an environment variable) first.")
+    print("ffmpeg:", media.find_ffmpeg() or "NOT FOUND (videos with separate audio will stay silent)")
     create_app().run(host="127.0.0.1", port=5000)

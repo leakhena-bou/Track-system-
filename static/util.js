@@ -42,4 +42,4 @@ const compact = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/[.]0$/, "") + "M"
 function toast(msg) { const t = el("div", {className: "toast", textContent: msg}); document.body.append(t); setTimeout(() => t.remove(), 2200); }
 
 /* Photos/videos go through our server (/api/media): no hotlink blocking, and video can seek. */
-const mediaSrc = u => u ? "/api/media?u=" + encodeURIComponent(u) : "";
+const mediaSrc = (u, audio) => u ? "/api/media?u=" + encodeURIComponent(u) + (audio ? "&a=" + encodeURIComponent(audio) : "") : "";
