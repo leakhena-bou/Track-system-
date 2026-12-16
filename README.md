@@ -2,7 +2,7 @@
 
 Facebook + TikTok post tracker. Paste a page/profile URL, get a dashboard with
 the latest posts, engagement numbers, photos/videos, and exports
-(Excel / CSV / JSON / HTML report / ZIP of media).
+(Excel report / raw Excel / CSV / JSON / HTML report / ZIP of media).
 
 Scraping is done by [Apify](https://apify.com) actors, so you need an Apify token.
 
@@ -13,6 +13,32 @@ Scraping is done by [Apify](https://apify.com) actors, so you need an Apify toke
     python app.py
 
 Then open <http://127.0.0.1:5000>.
+
+**Posts** is a free number box: type any count you need instead of picking from
+a list. It is the number of latest posts fetched per run; the cap defaults to
+500 and can be raised with `MAX_POSTS` in `.env`.
+
+**Theme** — the sun/moon item in the sidebar (where Settings used to be)
+switches between the bright and dark theme in one click. The choice is saved in
+the browser (`localStorage`) and applied before the first paint, so reloads don't
+flash white.
+
+**Apify memory** — one link is tracked per run. Apify reserves 4,096 MB for every
+running job against your account's total (16,384 MB on the free plan), so wait
+for a previous run to finish before starting another. If the app says "out of
+Actor memory", check <https://console.apify.com> → Runs for jobs still active.
+
+**Download names** — every export is named after the tracked account, so files
+from different pages no longer overwrite each other:
+
+    nike_Posts.xlsx      Excel report (also used by the Reports sidebar item)
+    nike_Postraw.xlsx    plain Excel rows, same order as the dashboard table
+    nike_Posts.csv / .json / .html
+    nike_Media.zip
+
+The name comes from the Account name in the table and is cleaned for the file
+system (slashes, emoji, etc. are removed; Khmer names are kept). If a run
+returns no posts, the platform name is used instead (e.g. `Facebook_Postraw.xlsx`).
 
 ## Ads column (`has_ad`)
 
@@ -30,6 +56,12 @@ checks whether the post is currently used by an active ad:
 - `has_ad` is `Yes`, `No`, or `—`. `—` means the ads check was off, unavailable,
   or failed — not that the post has no ad.
 
+**TikTok is different:** the post itself carries an `isAd` flag, so no second
+scrape is needed — competitor profiles get `Yes`/`No` for free from the same run.
+Your own accounts still get the exact Business API match first, and it overrides
+`isAd` when it succeeds. `isSponsored` (TikTok's "Paid partnership" label) is
+about influencer brand deals, not ads, so the app ignores it.
+
 ### Free check for your own accounts
 
 Fill the optional values in `.env` (see `.env.example`):
@@ -39,9 +71,10 @@ Fill the optional values in `.env` (see `.env.example`):
   review is needed for them. `META_AD_ACCOUNT_IDS` optionally limits the scan.
 - `TIKTOK_ACCESS_TOKEN`, `TIKTOK_ADVERTISER_IDS`, `TIKTOK_OWNED_HANDLES` — the
   Business API token, the advertiser ids to scan, and the `@handles` you own.
-- `TIKTOK_DOWNLOAD_VIDEOS=true` stores TikTok video files in Apify. It is off by
-  default to reduce transfer and storage usage; TikTok's direct media links may
-  expire sooner.
+- `TIKTOK_DOWNLOAD_VIDEOS=true` stores TikTok video files in Apify. It is **on by
+  default** in `.env.example`, because the TikTok scraper returns no video link
+  at all unless it downloads the file (see below); downloads are a charged Apify
+  add-on.
 
 `ADS_MODE` controls the policy: `auto` (default) uses the free check first and
 falls back to the paid Ad Library; `library` always uses the paid check;
@@ -55,11 +88,40 @@ Caveats:
   many pages, etc.), the app deliberately says `—` or falls back instead of
   guessing `No`.
 - Only active ads are fetched (up to 100 per page for the Ad Library).
-- TikTok has no paid fallback: competitor profiles stay `—`.
+- TikTok has no paid fallback. Its `isAd` flag is a snapshot of what TikTok
+  labels at scrape time: ads built in Ads Manager that never use the organic post
+  are invisible, so `No` is softer than the Meta column's `No`. Re-run to refresh.
 - Text matching on the Ad Library is heuristic. An image-only post whose
   creative was re-uploaded to the ad (different CDN URL, no text) may show `No`.
 - The Ad Library run is paid separately by Apify (roughly $3.40–5.80 per 1,000
   ads), which is why the checkbox can be turned off.
+
+## Shared posts
+
+When a tracked page shares another page's post, Facebook returns the share with
+no text or media of its own — everything lives in a nested `sharedPost` object.
+The parser follows that link (up to 5 levels), so the row shows the original
+text and photos/videos, prefixed with `Shared from <page name>`. If the page also
+wrote a comment above the share, that comment comes first.
+
+The account, time, and likes/comments/shares stay those of the sharing page,
+because that is its activity in the feed; the actor does not expose the original
+post's engagement.
+
+## TikTok video playback
+
+The TikTok actor only returns a playable link for videos it downloads itself
+(`shouldDownloadVideos`). With downloads off, its dataset has `mediaUrls: []`
+and no `videoMeta.downloadAddr`, so there is nothing to play. Set
+`TIKTOK_DOWNLOAD_VIDEOS=true` to get real video rows with a cover thumbnail and
+a working player — same as Facebook.
+
+Those files are served from Apify's key-value store
+(`api.apify.com/v2/key-value-stores/.../records/*.mp4`), which is private to
+your API token. The media proxy therefore sends `Authorization: Bearer
+APIFY_TOKEN` for that host, and `api.apify.com` is in `MEDIA_HOSTS`. If the flag
+is off, TikTok posts still show their cover and are marked as videos, and the
+viewer says to re-run or open the post on TikTok.
 
 ## Video sound
 

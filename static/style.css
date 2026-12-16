@@ -43,6 +43,8 @@ h1{margin:0;font-size:34px;letter-spacing:-.5px}
 .chk input:disabled{cursor:wait}
 select,.search input[type=number]{font:inherit;font-size:16px;height:52px;border:1px solid var(--line);border-radius:12px;
   padding:0 14px;background:#f8faff;color:var(--text);outline:none;min-width:120px}
+.search .count input{width:96px;min-width:0;padding:0 10px;text-align:center}
+.count .hint{font-size:12.5px;font-weight:500;color:var(--muted)}
 .go{height:52px;padding:0 30px;border:0;border-radius:12px;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;
   display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#2b87ff,#1668e3);box-shadow:0 6px 16px rgba(24,119,242,.35)}
 .go svg{font-size:18px}
@@ -201,3 +203,55 @@ body[data-platform="tiktok"] .blue .ico{background:linear-gradient(180deg,#25f4e
 
 /* ---------- download video button ---------- */
 .video-wrap{position:relative;display:block;width:100%;height:100%;max-width:100%}
+
+/* ---------- dark theme (sidebar sun/moon item) ---------- */
+html[data-theme="dark"]{color-scheme:dark;--text:#e7edf9;--muted:#94a2be;--line:#26344f;--card:#131c2f;
+  --bg:#0b1220;--blue:#4b93ff}
+html[data-theme="dark"] body{background:linear-gradient(135deg,#080e1a,#0c1424 60%,#0a1220)}
+html[data-theme="dark"] .side{background:linear-gradient(180deg,#0b1a31,#060e1c)}
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .stat{box-shadow:0 6px 24px rgba(0,0,0,.4)}
+html[data-theme="dark"] .pill{background:var(--card);box-shadow:none}
+html[data-theme="dark"] .pill svg{color:#8fb8ff}
+html[data-theme="dark"] .avatar{background:#1e2f4e;color:#9fc3ff}
+html[data-theme="dark"] .field,
+html[data-theme="dark"] select,
+html[data-theme="dark"] .search input[type=number],
+html[data-theme="dark"] .menu input,
+html[data-theme="dark"] .menu select{background:#0f1829;border-color:var(--line);color:var(--text)}
+html[data-theme="dark"] .field svg,
+html[data-theme="dark"] .list-head h2 svg{color:#8fb8ff}
+html[data-theme="dark"] .btn,
+html[data-theme="dark"] .tab,
+html[data-theme="dark"] .pager button{background:var(--card);color:var(--text)}
+html[data-theme="dark"] .btn:hover,
+html[data-theme="dark"] .pager button:hover:not(:disabled){background:#1b2842}
+html[data-theme="dark"] .tab.on,
+html[data-theme="dark"] .tab.on:hover:not(:disabled),
+html[data-theme="dark"] .pager button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+html[data-theme="dark"] .tab[data-p="facebook"]:hover:not(.on):not(:disabled){background:#15243d;border-color:#2f4a72;color:#bcd6ff}
+html[data-theme="dark"] .tab[data-p="tiktok"]:hover:not(.on):not(:disabled){background:#31162a;border-color:#7a2942;color:#ffb3c4}
+html[data-theme="dark"] .menu{background:var(--card);box-shadow:0 12px 32px rgba(0,0,0,.55)}
+html[data-theme="dark"] .menu a:hover{background:#1b2842}
+html[data-theme="dark"] th{background:#182338}
+html[data-theme="dark"] tbody tr:hover td{background:#172136}
+html[data-theme="dark"] .av{background:#24365a;color:#cfe0ff}
+html[data-theme="dark"] .badge.Photo{background:#16304f;color:#8dbdff}
+html[data-theme="dark"] .badge.Video{background:#2a2350;color:#bcabff}
+html[data-theme="dark"] .badge.Text,
+html[data-theme="dark"] .badge.No{background:#212d45;color:#adb9d5}
+html[data-theme="dark"] .badge.Yes{background:#123626;color:#6fe3a6}
+html[data-theme="dark"] .time svg{color:#8fa0c2}
+html[data-theme="dark"] .view{background:var(--card);border-color:#2f4a72;color:#8dbdff}
+html[data-theme="dark"] .view:hover{background:#1b2842}
+html[data-theme="dark"] .stat.blue{background:linear-gradient(135deg,#132541,#0e1a2e)}
+html[data-theme="dark"] .stat.purple{background:linear-gradient(135deg,#1c1a44,#141130)}
+html[data-theme="dark"] .stat.green{background:linear-gradient(135deg,#0f2b24,#0b1e19)}
+html[data-theme="dark"] .stat.pink{background:linear-gradient(135deg,#2c1724,#210f19)}
+html[data-theme="dark"] .num span{color:#a9b6d3}
+html[data-theme="dark"] .chip{background:#182338}
+html[data-theme="dark"] .modal{background:var(--card)}
+html[data-theme="dark"] .modal .x{background:#1b2842;color:var(--text)}
+html[data-theme="dark"] .nav-btn{background:rgba(20,30,50,.92);color:#dbe6fb}
+html[data-theme="dark"] .toast{background:#243250;border:1px solid #32415f}
+html[data-theme="dark"] .status.err{color:#ff9d9d}

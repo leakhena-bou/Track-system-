@@ -172,11 +172,35 @@ def media_files(post):
     return unique(files)
 
 
+def _shared_source(post):
+    """Follow sharedPost links (a page sharing another page's post) to the original."""
+    depth = 0
+    while depth < 5 and isinstance(post.get("sharedPost"), dict):
+        post = post["sharedPost"]
+        depth += 1
+    return post
+
+
 def parse(post, no):
+    source = _shared_source(post)
+    if source is not post:
+        # The page shared someone else's post. The top level only has the share
+        # itself (often no text/media), so take the original text and media and
+        # say who wrote it instead of showing an empty "Text" row.
+        own = (post.get("text") or "").strip()
+        body = (source.get("text") or "").strip()
+        name = ((source.get("pageName") or {}).get("name") or "").strip()
+        label = f"Shared from {name}" if name else "Shared post"
+        text = "\n\n".join(part for part in (own, f"{label}:\n{body}" if body else label) if part)
+        media = unique(media_files(post) + media_files(source))
+    else:
+        text = post.get("text")
+        media = media_files(post)
+
     return make_row(
         no, NAME,
-        author=post.get("pageName"), time=post.get("time"), text=post.get("text"),
-        media=media_files(post),
+        author=post.get("pageName"), time=post.get("time"), text=text,
+        media=media,
         likes=post.get("likes"), comments=post.get("comments"), shares=post.get("shares"),
         # photo/text posts use viewsCount, videos sometimes only videoPostViewCount
         views=post.get("viewsCount") or post.get("videoPostViewCount") or post.get("views") or post.get("view_count"),

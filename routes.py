@@ -1,4 +1,6 @@
 """HTTP API. Every run URL carries the platform: /api/runs/<platform>/<run_id>/..."""
+import re
+
 import requests
 from flask import Blueprint, jsonify, request, send_file
 
@@ -19,6 +21,12 @@ def upstream_error(e):
 @bp.errorhandler(ValueError)
 def bad_request(e):
     return jsonify(error=str(e)), 400
+
+
+@bp.get("/config")
+def config_json():
+    """Limits the page needs so the UI always matches .env (no restart/rebuild)."""
+    return jsonify(max_posts=config.MAX_POSTS)
 
 
 def get_rows(platform, run_id, ads_run_id=None, ads_provider=None, page=None):
@@ -45,16 +53,36 @@ def get_rows(platform, run_id, ads_run_id=None, ads_provider=None, page=None):
     return rows
 
 
+_AT_CAPACITY = re.compile(r"\b402\b|memory limit", re.I)
+
+
+def _friendly_upstream(e):
+    """Turn Apify's account-wide 402 into something actionable."""
+    if _AT_CAPACITY.search(str(e)):
+        return ("Apify is out of Actor memory (account-wide limit). Another run of this app, "
+                "or something else in your Apify account, is still using it — wait for those "
+                "runs to finish (console.apify.com → Runs) and try again.")
+    return str(e)
+
+
 @bp.post("/runs")
 def start_run():
     data = request.get_json(silent=True) or {}
     p = platforms.get(data.get("platform") or "facebook")
-    url = p.validate(str(data.get("url", "")).strip())
+    url = str(data.get("url", "")).strip()
+    if len(url.split()) > 1:
+        raise ValueError("Track one link at a time")
+    url = p.validate(url)
     try:
-        limit = max(1, min(int(data.get("limit", 5)), 100))
+        limit = int(data.get("limit", 5))
     except (TypeError, ValueError):
-        raise ValueError("Posts must be a number")
-    run = apify.start_run(p.ACTOR, p.build_input(url, limit, data.get("newer")))
+        raise ValueError("Posts must be a whole number")
+    if not 1 <= limit <= config.MAX_POSTS:
+        raise ValueError(f"Posts must be between 1 and {config.MAX_POSTS}")
+    try:
+        run = apify.start_run(p.ACTOR, p.build_input(url, limit, data.get("newer")))
+    except requests.RequestException as e:
+        raise ValueError(_friendly_upstream(e)) from None
     # Free owned-account check first (no Apify cost). If it cannot give a complete
     # answer, Facebook falls back to the paid Meta Ad Library run; TikTok has no
     # paid fallback, so has_ad simply stays "—".
@@ -64,8 +92,12 @@ def start_run():
         if provider:
             ads = {"provider": provider, "page": url, "status": "SUCCEEDED"}
         elif p.NAME == "facebook" and config.ADS_MODE != "owned":
-            ads_run = apify.start_run(adlibrary.ACTOR, adlibrary.build_input(url, data.get("newer")))
-            ads = {"id": ads_run["id"], "status": ads_run["status"]}
+            try:
+                ads_run = apify.start_run(adlibrary.ACTOR, adlibrary.build_input(url, data.get("newer")))
+                ads = {"id": ads_run["id"], "status": ads_run["status"]}
+            except requests.RequestException as e:
+                # The posts run is already going; keep it and leave has_ad as "—".
+                ads = {"error": _friendly_upstream(e)}
     return jsonify(id=run["id"], status=run["status"], ads=ads)
 
 

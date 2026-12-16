@@ -29,6 +29,8 @@ const ICON = {
   ext: S('<path d="M14 3h7v7M21 3l-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>'),
   left: S('<path d="M15 6l-6 6 6 6"/>'),
   right: S('<path d="M9 6l6 6-6 6"/>'),
+  sun: S('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  moon: S('<path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
   bars: S('<path d="M6 20V11M12 20V5M18 20v-6" stroke-width="3"/>')
 };
 function icon(name) { const i = document.createElement("i"); i.style.display = "contents"; i.innerHTML = ICON[name]; return i; }

@@ -1,6 +1,7 @@
 """Turn normalized rows into Excel / CSV / JSON / HTML report / ZIP downloads."""
-import base64, csv, html, io, json, math, tempfile, zipfile
+import base64, csv, html, io, json, math, re, tempfile, unicodedata, zipfile
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 from flask import Response, send_file
 from openpyxl import Workbook
@@ -19,8 +20,56 @@ from requests import RequestException
 
 
 def _attach(body, name, mimetype):
-    return Response(body, mimetype=mimetype,
-                    headers={"Content-Disposition": f"attachment; filename={name}"})
+    # filename* carries non-Latin names (e.g. Khmer pages); the plain filename is
+    # the ASCII fallback for old browsers. Both must be quoted.
+    ascii_name = re.sub(r"[^A-Za-z0-9._+-]", "_", name)
+    stem, _, ext = ascii_name.rpartition(".")
+    if not re.search(r"[A-Za-z0-9]", stem):  # name had no Latin letters at all
+        ascii_name = f"download.{ext}"
+    return Response(body, mimetype=mimetype, headers={
+        "Content-Disposition":
+            f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name, safe='')}"})
+
+
+def _slug(text):
+    """A page name that is safe in a file name, on every OS.
+
+    Keeps letters in any script (including Khmer vowel signs, which are
+    combining marks), digits and a few harmless separators; drops emoji and
+    characters Windows/macOS reject.
+    """
+    keep = []
+    for ch in str(text or ""):
+        cat = unicodedata.category(ch)
+        if cat[0] in "LMN" or ch in " .+-_()&,'":
+            keep.append(ch)
+        elif ch.isspace():
+            keep.append(" ")
+    name = re.sub(r"\s+", " ", "".join(keep)).strip(" .")
+    if name.upper() in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
+                        *(f"LPT{i}" for i in range(1, 10))}:
+        name = f"page {name}"  # reserved device names on Windows
+    return name[:60].strip(" .")
+
+
+def _account_name(rows):
+    """The account(s) in these rows, for the download file name (e.g. 'nike')."""
+    names = []
+    for row in rows:
+        name = _slug(row.get("author"))
+        if name and name not in names:
+            names.append(name)
+    if not names:
+        return _slug(next((str(r.get("platform") or "").capitalize() for r in rows
+                           if r.get("platform")), "")) or "posts"
+    if len(names) > 2:  # a long merged list would make an unusable file name
+        return " + ".join(names[:2]) + f" +{len(names) - 2}"
+    return " + ".join(names)
+
+
+def _filename(rows, label, ext):
+    """Downloads are named after the account, e.g. 'nike_Postraw.xlsx'."""
+    return f"{_account_name(rows)}_{label}.{ext}"
 
 
 def _media_cell(files, sep):
@@ -28,7 +77,8 @@ def _media_cell(files, sep):
 
 
 def to_json(rows):
-    return _attach(json.dumps(rows, ensure_ascii=False, indent=2), "posts.json", "application/json")
+    return _attach(json.dumps(rows, ensure_ascii=False, indent=2),
+                   _filename(rows, "Posts", "json"), "application/json")
 
 
 def to_csv(rows):
@@ -47,7 +97,7 @@ def to_csv(rows):
             clean[k] = v
         writer.writerow(clean)
     # BOM so Excel shows Khmer text correctly
-    return _attach(out.getvalue().encode("utf-8-sig"), "posts.csv", "text/csv")
+    return _attach(out.getvalue().encode("utf-8-sig"), _filename(rows, "Posts", "csv"), "text/csv")
 
 
 # ---------- Excel report ----------
@@ -637,7 +687,76 @@ def to_xlsx(rows):
     out = io.BytesIO()
     book.save(out)
     out.seek(0)
-    return send_file(out, as_attachment=True, download_name="posts.xlsx")
+    return send_file(out, as_attachment=True, download_name=_filename(rows, "Posts", "xlsx"))
+
+
+# ---------- raw Excel: one plain sheet in the same order as the dashboard table ----------
+RAW_COLS = [  # (key, header, width) - mirrors the dashboard: #, Account, Type, Ads, ...
+    ("no", "#", 6), ("author", "Account", 26), ("type", "Type", 10), ("has_ad", "Ads", 8),
+    ("text", "Post content", 70), ("media", "Media (links)", 46),
+    ("likes", "Likes", 10), ("comments", "Comments", 11), ("shares", "Shares", 10), ("views", "Views", 11),
+    ("time", "Time", 20), ("url", "Action", 10),
+]
+RAW_COL = {key: i for i, (key, _, _) in enumerate(RAW_COLS, 1)}
+
+
+def _raw_sheet(ws, rows, color):
+    """Dashboard-shaped data, no summary/charts/dropdowns: easy to filter or feed elsewhere."""
+    ws.title = "Posts"
+    _header(ws, 1, [h for _, h, _ in RAW_COLS], color)
+    for i, (_, _, width) in enumerate(RAW_COLS, 1):
+        ws.column_dimensions[get_column_letter(i)].width = width
+
+    left = {RAW_COL[k] for k in ("author", "text", "media")}
+    numbers = {RAW_COL[k] for k in ("likes", "comments", "shares", "views")}
+    for r, row in enumerate(rows, 2):
+        put = lambda key, value=None: ws.cell(r, RAW_COL[key], value)
+        put("no", row.get("no"))
+        _text(put("author"), row.get("author"))
+        _text(put("type"), row.get("type"))
+        _text(put("has_ad"), row.get("has_ad") or "—")
+        _text(put("text"), row.get("text"))
+
+        urls = [f["url"] for f in row.get("media") or [] if isinstance(f, dict) and f.get("url")]
+        media = put("media")
+        _text(media, "\n".join(urls))
+        if urls and len(urls[0]) <= MAX_LINK:  # click opens the first photo/video
+            media.hyperlink = urls[0]
+            media.font = Font(color="0563C1", underline="single")
+
+        for key in ("likes", "comments", "shares", "views"):
+            put(key, row.get(key) or 0).number_format = "#,##0"
+        put("time", _local_time(row.get("time"))).number_format = "dd mmm yyyy, hh:mm AM/PM"
+        _link(put("url"), "View" if row.get("url") else "", row.get("url"))
+
+        for key, _, _ in RAW_COLS:
+            cell = ws.cell(r, RAW_COL[key])
+            cell.border = BOX
+            cell.alignment = Alignment(
+                vertical="top" if key in ("text", "media") else "center",
+                wrap_text=key in ("text", "media"),
+                horizontal="left" if RAW_COL[key] in left else "right" if RAW_COL[key] in numbers else "center")
+        ws.row_dimensions[r].height = _row_height(row.get("text"))
+
+    ws.sheet_view.showGridLines = False
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(RAW_COLS))}{len(rows) + 1}"
+    ws.print_title_rows = "1:1"
+    _fit_width(ws)
+
+
+def to_xlsx_raw(rows):
+    platforms = {r.get("platform") for r in rows}
+    color = BRAND.get(next(iter(platforms))) if len(platforms) == 1 else None
+    color = color or NAVY
+    book = Workbook()
+    sheet = book.active
+    _raw_sheet(sheet, rows, color)
+    sheet.sheet_properties.tabColor = color
+    out = io.BytesIO()
+    book.save(out)
+    out.seek(0)
+    return send_file(out, as_attachment=True, download_name=_filename(rows, "Postraw", "xlsx"))
 
 
 # ---------- HTML report (media embedded inside the file) ----------
@@ -734,10 +853,10 @@ def to_html(rows):
             cls = ' class="wide"' if c == "text" else ' class="num"' if c in NUMERIC else ""
             cells.append(f"<td{cls}><div>{cell}</div></td>")
         body.append("<tr>" + "".join(cells) + "</tr>")
-    page = (f'<!doctype html><meta charset="utf-8"><title>Posts</title>{REPORT_STYLE}'
+    page = (f'<!doctype html><meta charset="utf-8"><title>{html.escape(_account_name(rows))} Posts</title>{REPORT_STYLE}'
             f'<div class="wrap"><table><tr>{head}</tr>{"".join(body)}</table></div>'
             f'{REPORT_AUDIO_JS}')
-    return _attach(page, "posts.html", "text/html")
+    return _attach(page, _filename(rows, "Posts", "html"), "text/html")
 
 
 def to_zip(rows):
@@ -756,7 +875,9 @@ def to_zip(rows):
         if failed:
             z.writestr("failed.txt", "\n".join(failed))
     tmp.seek(0)
-    return send_file(tmp, mimetype="application/zip", as_attachment=True, download_name="media.zip")
+    return send_file(tmp, mimetype="application/zip", as_attachment=True,
+                     download_name=_filename(rows, "Media", "zip"))
 
 
-EXPORTERS = {"xlsx": to_xlsx, "csv": to_csv, "json": to_json, "html": to_html, "zip": to_zip}
+EXPORTERS = {"xlsx": to_xlsx, "xlsx-raw": to_xlsx_raw, "csv": to_csv, "json": to_json,
+             "html": to_html, "zip": to_zip}
