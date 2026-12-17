@@ -130,16 +130,20 @@ function setDownloads(base, adsQuery) {
   const q = cur().ads ? "?" + cur().ads : "";
   const items = [["html", "Full report with media (HTML)"], ["csv", "CSV"], ["json", "JSON"], ["zip", "Photos & videos (ZIP)"]];
   $("more-menu").replaceChildren(...items.map(([f, label]) => el("a", {href: base + "/download." + f + q, textContent: label})));
+  // Two Excel flavours: the formatted report, or plain rows like the dashboard table.
+  const xlsx = f => base ? base + "/download." + f + q : "#";
+  $("exp-report").href = xlsx("xlsx");
+  $("exp-raw").href = xlsx("xlsx-raw");
 }
 function downloadExcel() {
   if (!cur().base) return false;
   location.href = cur().base + "/download.xlsx" + (cur().ads ? "?" + cur().ads : "");
   return true;
 }
-$("exp").onclick = downloadExcel;
+$("exp").onclick = () => { const open = $("exp-menu").hidden; closeMenus(); $("exp-menu").hidden = !open; };
 for (const [btn, menu] of [["more", "more-menu"], ["flt", "flt-menu"]])
   $(btn).onclick = () => { const open = $(menu).hidden; closeMenus(); $(menu).hidden = !open; };
-function closeMenus() { $("more-menu").hidden = $("flt-menu").hidden = true; }
+function closeMenus() { $("more-menu").hidden = $("flt-menu").hidden = $("exp-menu").hidden = true; }
 document.addEventListener("click", e => { if (!e.target.closest(".pop")) closeMenus(); });
 ["q", "ftype", "fad", "fsort"].forEach(id => $(id).addEventListener("input", () => { cur().page = 1; render(); }));
 
@@ -159,7 +163,22 @@ $("n-reports").onclick = () => {
     $("form").scrollIntoView({behavior: "smooth", block: "center"});
   }
 };
-$("n-set").onclick = () => toast("Settings are not available yet.");
+/* ---------- theme: one click, bright <-> dark ---------- */
+function applyTheme(name, save = true) {
+  const dark = name === "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  if (save) { try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (_) { /* private mode */ } }
+  const b = $("theme-toggle");
+  const slot = b.querySelector("i");
+  if (slot) slot.innerHTML = ICON[dark ? "sun" : "moon"];
+  else b.prepend(icon(dark ? "sun" : "moon"));
+  const label = dark ? "Switch to bright theme" : "Switch to dark theme";
+  b.title = label;
+  b.setAttribute("aria-label", label);
+  b.setAttribute("aria-pressed", String(dark));
+}
+$("theme-toggle").onclick = () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+applyTheme(document.documentElement.dataset.theme, false);  // match the theme the page booted with
 document.querySelectorAll(".nav a[role='button']").forEach(item => item.addEventListener("keydown", event => {
   if (event.key === "Enter" || event.key === " ") { event.preventDefault(); item.click(); }
 }));
@@ -170,6 +189,13 @@ async function api(path, opt) {
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }
+// The server owns the cap (MAX_POSTS in .env); keep the box and hint in sync.
+api("/api/config").then(cfg => {
+  const max = Number(cfg && cfg.max_posts) || 500;
+  $("limit").max = max;
+  $("limit-hint").textContent = "1–" + max;
+  $("limit").title = "How many latest posts to fetch (1 – " + max + ")";
+}).catch(() => {});  // leave the HTML defaults (1–500) if the call fails
 function status(text, mode) { 
   const s = $("status"); s.hidden = !text; s.className = "status" + (mode === "err" ? " err" : "");
   s.replaceChildren(...(mode === "busy" ? [el("span", {className: "spin"})] : []), text || "");
@@ -210,7 +236,7 @@ $("form").onsubmit = async e => {
     if (ads && ads.provider) note = " · ads via your " + (ads.provider === "meta" ? "Meta" : "TikTok") + " account";
     else if (ads) note = ads.status === "SUCCEEDED"
       ? " · " + S.rows.filter(r => r.has_ad === "Yes").length + " with active ads"
-      : " · ads check failed";
+      : " · ads check failed" + (ads.error ? ": " + ads.error : "");
     status("Status: " + run.status + " (" + S.rows.length + " posts" + note + ")");
     renderStats(); render();
     if (S.rows.length) setDownloads(base, adsQuery);

@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 import requests
 from flask import Response, abort, request, send_file
 
-from config import MEDIA_HOSTS, ROOT
+from config import MEDIA_HOSTS, ROOT, TOKEN
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
@@ -32,6 +32,9 @@ def headers_for(url):
         headers["Referer"] = "https://www.facebook.com/"
     elif "tiktok" in host:
         headers["Referer"] = "https://www.tiktok.com/"  # TikTok CDN rejects hotlinking
+    elif host == "api.apify.com" and TOKEN:
+        # TikTok video files live in Apify's (private) key-value store for the run.
+        headers["Authorization"] = f"Bearer {TOKEN}"
     return headers
 
 

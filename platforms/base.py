@@ -13,7 +13,8 @@ def unique(media):
     return out
 
 
-def make_row(no, platform, *, author, time, text, media, likes, comments, shares, views, url):
+def make_row(no, platform, *, author, time, text, media, likes, comments, shares, views, url,
+             has_ad="—"):
     if any(m["type"] == "video" for m in media):
         kind = "Video"
     elif media:
@@ -22,9 +23,10 @@ def make_row(no, platform, *, author, time, text, media, likes, comments, shares
         kind = "Text"
     return {
         "no": no, "platform": platform, "author": author, "time": time, "type": kind,
-        # Filled in later by adlibrary.annotate() when the Meta Ad Library check runs;
-        # "—" means "not checked", not "no ad".
-        "has_ad": "—",
+        # Facebook leaves this "—" and adlibrary.annotate() fills it in after the ad
+        # check. TikTok passes the post's own isAd flag; "—" always means
+        # "not checked", never "no ad".
+        "has_ad": has_ad,
         "text": text, "media": media,
         "likes": likes or 0, "comments": comments or 0, "shares": shares or 0, "views": views or 0,
         "url": url,

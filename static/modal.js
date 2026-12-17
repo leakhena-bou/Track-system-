@@ -251,7 +251,13 @@ function drawStage() {
   showNote("");
 
   let node;
-  if (f.type === "video") {
+  if (f.type === "video" && !f.url) {
+    // The scraper only returned the cover (TikTok videos not downloaded), so
+    // show it like a Facebook video poster instead of an empty <video> element.
+    node = el("div", {className: "video-wrap"});
+    if (f.thumb) node.append(el("img", {src: mediaSrc(f.thumb), referrerPolicy: "no-referrer"}));
+    showNote("No video file was stored for this post. Re-run tracking, or click Open on " + p.label + ".");
+  } else if (f.type === "video") {
     node = el("video", {controls: true, playsInline: true, preload: "auto", poster: f.thumb ? mediaSrc(f.thumb) : ""});
     node.muted = false;
     node.onerror = () => showNote("Video link expired. Re-run tracking or click Open on " + p.label + ".");
@@ -269,7 +275,7 @@ function drawStage() {
       if (f.audio) {
         if (!separateAudio) attachSound(node, f.audio);
         separateAudio.start();
-      } else {
+      } else if (r.platform === "facebook") {
         showNote("This video is video-only — " + p.label +
           " keeps the soundtrack separate, and no audio track was included. Use “Open on " +
           p.label + "” to hear it.");

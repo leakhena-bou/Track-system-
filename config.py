@@ -44,6 +44,15 @@ TIKTOK_DOWNLOAD_VIDEOS = (os.environ.get("TIKTOK_DOWNLOAD_VIDEOS", "false").stri
 ADS_MODE = (os.environ.get("ADS_MODE", "auto").strip() or "auto").lower()
 ADS_CACHE_SECONDS = int(os.environ.get("ADS_CACHE_SECONDS", "300"))
 
+# Highest value the "Posts" box accepts (and the API's limit). The Apify actors
+# have no meaningful cap of their own (TikTok allows up to 1,000,000, Facebook
+# has no maximum), so this is purely a cost/runtime guard. Raise it in .env,
+# e.g. MAX_POSTS="2000", if you really want that many posts per run.
+try:
+    MAX_POSTS = max(1, int(os.environ.get("MAX_POSTS", "500")))
+except ValueError:
+    MAX_POSTS = 500
+
 # Normalized columns every platform produces (also the export columns).
 COLUMNS = [
     "no", "platform", "author", "time", "type", "has_ad", "text", "media",
@@ -52,8 +61,9 @@ COLUMNS = [
 NUMERIC = ("likes", "comments", "shares", "views")
 
 # Only these CDNs may be fetched through /api/media and the exports.
+# api.apify.com is where Apify serves the TikTok video files it stored for us.
 MEDIA_HOSTS = (
     ".fbcdn.net",
     ".tiktok.com", ".tiktokcdn.com", ".tiktokcdn-us.com", ".tiktokcdn-eu.com", ".tiktokv.com",
-    ".apifyusercontent.com",
+    ".apifyusercontent.com", "api.apify.com",
 )

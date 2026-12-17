@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+ body{margin:0;background:#111;color:#fff;font:13px/1.5 Consolas,monospace}
+ iframe{position:absolute;left:-3000px;top:0;border:0;height:1000px}
+ #out{padding:8px;white-space:pre}
+</style>
+<iframe id="w1093" src="/" style="width:1093px"></iframe>
+<iframe id="w900" src="/" style="width:900px"></iframe>
+<iframe id="w800" src="/" style="width:800px"></iframe>
+<iframe id="w760" src="/" style="width:760px"></iframe>
+<iframe id="w700" src="/" style="width:700px"></iframe>
+<iframe id="w600" src="/" style="width:600px"></iframe>
+<iframe id="w560" src="/" style="width:560px"></iframe>
+<iframe id="w500" src="/" style="width:500px"></iframe>
+<iframe id="w420" src="/" style="width:420px"></iframe>
+<iframe id="w360" src="/" style="width:360px"></iframe>
+<pre id="out">running</pre>
+<script>
+const out = m => document.getElementById("out").textContent += "\n" + m;
+const widths = [1093, 900, 800, 760, 700, 600, 560, 500, 420, 360];
+let left = widths.length;
+widths.forEach(w => {
+  const f = document.getElementById("w" + w);
+  f.onload = () => setTimeout(() => {
+    const d = f.contentDocument;
+    const grid = d.getElementById("stats");
+    const cards = [...grid.querySelectorAll(".stat")];
+    ["17", "6", "11", "133"].forEach((v, i) => { if (cards[i]) cards[i].querySelector("b").textContent = v; });
+    const cols = getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length;
+    const rows = new Set(cards.map(c => Math.round(c.getBoundingClientRect().top))).size;
+    const overflow = grid.scrollWidth > grid.clientWidth + 1;
+    const sizes = cards.map(c => Math.round(c.getBoundingClientRect().width) + "x" +
+                               Math.round(c.getBoundingClientRect().height));
+    const numClip = cards.some(c => {
+      const b = c.querySelector("b"), n = c.querySelector(".num");
+      return b.scrollWidth > n.clientWidth + 1;
+    });
+    const labelLines = cards.map(c => Math.round(c.querySelector(".num").scrollHeight /
+      parseFloat(getComputedStyle(c.querySelector("span")).lineHeight || 16)));
+    out(w + "px cols=" + cols + " rows=" + rows + " overflow=" + overflow +
+        " numClipped=" + numClip + " labels=" + labelLines.join(",") + " cards=" + sizes.join(","));
+    if (--left === 0) out("DONE");
+  }, 900);
+});
+</script>

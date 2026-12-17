@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Social Posts Tracker</title>
 <link rel="stylesheet" href="/static/style.css">
+<script>
+ // Apply the saved theme before first paint so dark mode never flashes white.
+ try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "dark" ? "dark" : "light"; }
+ catch (e) { document.documentElement.dataset.theme = "light"; }
+</script>
 </head>
 <body data-platform="facebook">
 
@@ -17,7 +22,7 @@
   <a class="on" id="n-dash" role="button" tabindex="0" aria-current="page"><i data-icon="home"></i><span>Dashboard</span></a>
   <a id="n-posts" role="button" tabindex="0"><i data-icon="list"></i><span>Posts Tracker</span></a>
   <a id="n-reports" role="button" tabindex="0" title="Download the current Excel report"><i data-icon="download"></i><span>Reports</span></a>
-  <a id="n-set" role="button" tabindex="0"><i data-icon="gear"></i><span>Settings</span></a>
+  <a id="theme-toggle" role="button" tabindex="0" title="Switch to dark theme" aria-label="Switch to dark theme"><i data-icon="moon"></i><span>Theme</span></a>
  </nav>
  <div class="tag">Track Smarter<br>Grow Better &#9889;</div>
 </aside>
@@ -41,9 +46,11 @@
 
  <form id="form" class="panel search">
   <label class="field"><i data-icon="link"></i>
-   <input id="url" type="url" required></label>
+   <input id="url" type="url" required autocomplete="off"></label>
   <div class="count">Posts:
-   <select id="limit"><option>5</option><option>10</option><option>20</option><option>50</option><option>100</option></select>
+   <input id="limit" type="number" min="1" max="500" step="1" value="5" inputmode="numeric" required
+          aria-label="How many latest posts to fetch" title="How many latest posts to fetch (1 – 500)">
+   <span class="hint" id="limit-hint">1–500</span>
   </div>
   <label class="chk" id="adbox" title="Check whether posts are currently running as ads. Free for accounts you own (Meta / TikTok API); Facebook falls back to the paid Meta Ad Library when the free check can't answer. Only active ads are detected.">
    <input type="checkbox" id="checkads" checked><span>Ads</span></label>
@@ -58,6 +65,11 @@
    <h2><i data-icon="list"></i>Posts List</h2>
    <div class="pop" id="pop-export">
     <button class="btn" id="exp" disabled><i data-icon="download"></i>Export Excel</button>
+    <div class="menu" id="exp-menu" hidden>
+     <label>Excel format</label>
+     <a id="exp-report" href="#" title="Summary sheet with charts, plus Page / Category / Content type columns">Report (summary + charts)</a>
+     <a id="exp-raw" href="#" title="Plain rows in the same columns and order as the dashboard table">Raw data (dashboard table)</a>
+    </div>
    </div>
    <div class="pop" id="pop-more">
     <button class="btn sq" id="more" title="More formats" disabled><i data-icon="dots"></i></button>
